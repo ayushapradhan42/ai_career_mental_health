@@ -1,0 +1,73 @@
+version: '3.8'
+
+services:
+  mongo:
+    image: mongo:7
+    container_name: aicmh_mongo
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - aicmh_network
+
+  ml-service:
+    build:
+      context: ./ml-service
+      dockerfile: Dockerfile
+    container_name: aicmh_flask
+    ports:
+      - "5001:5001"
+    environment:
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - FLASK_ENV=development
+    volumes:
+      - ./ml-service:/app
+    networks:
+      - aicmh_network
+
+  server:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    container_name: aicmh_node
+    ports:
+      - "5000:5000"
+    environment:
+      - MONGO_URI=mongodb://mongo:27017/aicareers
+      - FLASK_URL=http://ml-service:5001
+      - JWT_SECRET=${JWT_SECRET}
+      - JWT_EXPIRE=7d
+      - NODE_ENV=development
+    volumes:
+      - ./server:/app
+      - /app/node_modules
+    depends_on:
+      - mongo
+      - ml-service
+    networks:
+      - aicmh_network
+
+  client:
+    build:
+      context: ./client
+      dockerfile: Dockerfile
+    container_name: aicmh_react
+    ports:
+      - "3000:3000"
+    environment:
+      - REACT_APP_API_URL=http://localhost:5000
+    volumes:
+      - ./client:/app
+      - /app/node_modules
+    depends_on:
+      - server
+    networks:
+      - aicmh_network
+
+volumes:
+  mongo_data:
+
+networks:
+  aicmh_network:
+    driver: bridge
